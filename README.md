@@ -44,3 +44,6 @@ node tests/glide.test.js
 - Heneghan et al. (2019), Transl Sports Med 2 — 팔 올릴 때 흉추 신전
 
 추천은 사진과 자가 테스트에 근거한 추정이며 의학적 진단이 아닙니다.
+
+## 라이선스
+[MIT License](LICENSE)
