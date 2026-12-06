@@ -1,32 +1,57 @@
-# 수영·운동 분석 도구
+# Swim Analysis Tools
 
-브라우저에서 바로 여는 단일 HTML 앱 두 개입니다. 설치나 서버가 필요 없고, 사진과 영상은 기기 안에서만 처리합니다.
+**English** · [한국어](README.ko.md)
 
-| 앱 | 폴더 | 하는 일 |
+Free, on-device technique analysis for swimmers and coaches. Two single-file HTML apps that run in any modern browser: no install, no server, no account. Photos and videos are processed entirely on your device and are never uploaded.
+
+**Live demo:** https://swim-analysis-lab.github.io/swim-analysis-tools/
+
+| App | Folder | What it does |
 |---|---|---|
-| 스트림라인 자세 분석 | `streamline/` | 지상 스트림라인 측면 사진에 12개 점을 찍어 어깨 굴곡 부족, 팔꿈치·손목·골반·무릎 각도, 머리 위치, 허리 아치, 전체 일직선 편차를 계산합니다. 날짜별 기록 비교(추이 그래프, 관절선 겹쳐 보기)와 측정값·감별 테스트에 근거한 가동성 운동 추천이 들어 있습니다. |
-| 동작 궤적·속도 분석 | `motion/` | 종목은 **스트림라인 / 돌핀킥 / 수영 스타트 / 중량 풀업 / CMJ / 기타** 6가지. **스트림라인(벽 푸시·글라이드)**은 골반(수영복)을 따라가 글라이드 중 수평 속도가 줄어드는 정도를 2차 항력 모형으로 맞춰 감속 계수 k·절반 속도 거리·속도 감소율·깊이 변화를 재고, 한 프레임에 손끝·머리·어깨·골반·무릎·발목을 찍으면(또는 AI로 찾으면) 손끝–발목 선에서 벗어난 거리와 어깨·골반·무릎 각도로 일직선 정도를 봅니다. **중량 풀업**은 턱을 추적해 반복별 이동 거리·평균 속도·속도 저하·파워, 바 높이를 찍으면 턱 넘김, 팔꿈치 각도로 끝까지 내려왔는지를 봅니다. CMJ는 골반과 발끝을 추적해 체공 시간 점프 높이, 반동 깊이, 이륙 속도, 이륙까지 시간, RSImod, 파워를 계산합니다. 기록 화면에서 풀업은 무게별 최고 평균 속도, CMJ는 높이 추이를 봅니다. **수영 스타트**는 머리(수모)·골반·앞다리 무릎·발목을 추적하고(앞발 발끝은 따라가지 않는 '이탈 띠'), 출발벽·수면을 찍어 출발대 이탈, 비행 시간, 입수 거리, 이탈 속도·각도, 입수 자세, 무릎·골반 각도(준비·밀 때 최소·이탈·입수)를 재고, 출발 신호·브레이크아웃을 지정하면 블록 시간과 브레이크아웃 거리·시간까지 봅니다. **돌핀킥**은 발목·골반을 추적해 킥 횟수, 템포, 진폭, 다운킥 비율·속도, 전진 속도, 킥당 전진 거리를 킥별로 봅니다. 바벨 등 기타 동작도 그대로 쓸 수 있습니다. |
+| Streamline posture analysis | `streamline/` | Mark 12 points on a side-view photo of a dry-land streamline to measure shoulder-flexion deficit, elbow/wrist/hip/knee angles, head position, lumbar arch and overall alignment deviation. Includes history comparison (trend charts, joint-line overlays) and mobility exercise suggestions based on the measurements and screening self-tests. |
+| Motion trajectory & speed analysis | `motion/` | Six movements: **streamline glide / dolphin kick / swim start / weighted pull-up / countermovement jump (CMJ) / other** (see below). |
 
-## 여는 법
-- `index.html`을 브라우저로 열거나, GitHub Pages를 켜면 `https://<계정>.github.io/<저장소>/`에서 열립니다.
-- GitHub Pages나 파일로 열면 기록은 그 브라우저(localStorage)에만 저장됩니다. claude.ai 아티팩트로 열면 계정에 저장되어 폰과 컴퓨터에서 같은 기록을 봅니다.
-- 동작 분석 기록에는 추적 결과(점 경로, 시각 0.00001초·위치 0.01px)까지 저장됩니다. 기록의 **영상 열어 점·시점 고치기**로 같은 영상을 고르면 다시 추적하지 않고 저장할 때 결과를 그대로 불러옵니다(영상 자체는 저장하지 않음). 추적 결과를 저장하기 전 기록은 저장해 둔 설정으로 다시 추적합니다.
-- 점이 관절에서 벗어나면 결과의 **위치 고치기**를 켜고 프레임을 옮겨 가며 여러 점·여러 곳을 끌어 고친 뒤 **반영**을 한 번 누릅니다. 고친 점만 그 부근을 다시 추적하고(기존 경로와 다시 만나면 멈춤), 다른 점은 건드리지 않습니다.
+### Motion analysis by movement
+- **Streamline (wall push-off and glide):** tracks the hips through the glide and fits a quadratic drag model to the drop in horizontal speed, giving the deceleration coefficient *k*, half-speed distance, speed loss and depth change. Marking (or auto-detecting) fingertips, head, shoulder, hip, knee and ankle on one frame shows how far each joint deviates from the fingertip–ankle line, plus shoulder, hip and knee angles.
+- **Dolphin kick:** tracks ankle and hip to report kick count, tempo, amplitude, down-kick ratio and speed, forward velocity and distance per kick, kick by kick.
+- **Swim start:** tracks head (cap), hip, front-leg knee and ankle. With the wall and water line marked, it measures block departure, flight time, entry distance, take-off speed and angle, entry posture, and knee/hip angles (set position, minimum during push, take-off, entry). With the start signal and breakout marked, it adds block time and breakout distance/time.
+- **Weighted pull-up:** tracks the chin to give per-rep displacement, mean velocity, velocity loss and power; with the bar height marked, chin-over-bar; elbow angle checks for full extension at the bottom.
+- **CMJ:** tracks hip and toe to compute flight-time jump height, countermovement depth, take-off velocity, time to take-off, RSImod and power.
+- **Other:** any movement in a plane parallel to the camera, e.g. barbell lifts.
 
-## 계산 방식 요약
-- **스트림라인**: 몸통선(골반→어깨) 기준으로 위팔의 앞 기울기를 어깨 굴곡 부족으로 봅니다. 손끝–복사뼈 직선에서 각 관절이 벗어난 거리의 RMS를 일직선 편차로 씁니다. 판정 기준(양호/주의)은 잠정값이며 검증된 규준이 아닙니다.
-- **글라이드**: 2차 항력(dv/dt = −k·v²)이면 1/v = 1/v0 + k·t가 직선이므로, 가장 빠른 시점부터 다시 빨라지기 직전(첫 킥)까지 1/v를 시간에 직선 맞춤해 k(1/m)를 구합니다. 속도가 절반이 되는 거리는 ln2/k. k와 거리는 기준 길이에 따라 바뀌고(기준 길이가 2배 틀리면 k도 2배), 속도 감소율은 바뀌지 않습니다.
-- **궤적·속도**: 찍은 점 주변 패치를 정규화 상관(ZNCC)으로 프레임마다 찾고, 프레임의 실제 시각(`requestVideoFrameCallback`)을 씁니다. 위치를 2차 Savitzky–Golay(앞뒤 약 0.06초)로 평활·미분해 속도를 구합니다. 파워는 무게×(중력+수직 가속)×수직 속도와, 간이값 무게×중력×최고 속도 두 가지를 보여 줍니다.
+The history view shows best mean velocity per load for pull-ups and the jump-height trend for CMJ.
 
-## 한계
-- 손으로 찍는 점은 각도로 ±2~3° 오차가 있습니다. 같은 조건에서 찍은 본인 기록끼리 비교하는 용도가 가장 믿을 만합니다.
-- 궤적 분석은 화면과 평행한 평면 안의 움직임만 잽니다. 카메라를 고정하고 옆에서 찍은 원본 영상이 필요하며, 화면 녹화본·편집본은 부정확할 수 있습니다.
-- 속도를 아는 합성 영상(최고 2.34 m/s)에서 2.30~2.31 m/s로 측정됐습니다(평활에 따른 약 −1.5%). 실제 운동 영상과 다양한 폰에서는 아직 충분히 검증하지 않았습니다.
-- 동작 분석의 추적은 두 방식입니다. **자세 인식(AI) + 무늬**: MediaPipe Pose(heavy, 영상 모드)로 프레임마다 관절을 찾고, 찍은 점과의 차이를 그 관절이 속한 뼈(허벅지·정강이·발·머리)의 방향 기준으로 유지한 채(몸이 돌면 차이도 같이 돎) 주변 몇 px을 무늬(정규화 상관)로 다듬습니다. 첫 프레임은 같은 화면을 3번 인식해 자리를 잡고, 왼·오른쪽 관절이 뒤바뀌어 인식되면 이어지는 쪽을 따라가며, 자세 위치의 무늬가 전혀 안 맞는데 무늬는 예측 자리에서 아주 잘 맞으면(손에 가린 관절 등) 무늬를 믿습니다. 실제 CMJ 영상에서 무늬만으로는 반동·체공 중 무릎·발목이 배경에 붙었지만 이 방식은 쪼그림 무릎 64°, 체공 174~178°, 착지 50°로 따라갔습니다. claude.ai 아티팩트에서는 모델을 받을 수 없어 공유 주소에서만 됩니다. **무늬만**: 밝기 정규화 상관, 처음·갱신·모아 둔 무늬(최대 6장), 놓치면 범위를 넓혀 다시 찾기, 화면 가장자리 부분 비교, 뼈로 이어진 점의 길이 제약(15% 넘게 바뀌면 다시 찾기). 합성 시험(tests/tracker.test.js)에서 이전 추적기가 끝에 55~60px 벗어난 장면을 5px 안으로 유지했습니다. 색 채널은 시험에서 오히려 1~4px 나빠져 기본으로 쓰지 않습니다.
-- 합성 영상 검증: 풀업(3회, 0.55/0.53/0.50m)은 이동 거리 ±1cm, 평균 속도 −4~+2%, 턱–바 ±0.3cm. CMJ(정답 34.5cm)는 120fps 35.4cm, 60fps 34.3cm. 수영 스타트(비행 0.390초, 입수 2.65m)는 30~240fps에서 비행 ±1프레임, 입수 거리 ±1cm, 이탈 속도·각도는 비행 궤적 포물선 맞춤으로 ±0.1 m/s·±1°. 돌핀킥(2.2Hz, 진폭 45cm)은 템포 ±3%, 진폭 ±1cm, 전진 속도 ±0.01 m/s. 글라이드(v0 2.3 m/s, k 0.24/m)는 30~240fps·잡음·좌우 방향에서 k ±0.012, 끝 속도 ±0.03 m/s. 실제 영상(사용자 제공, 240fps 수중 옆모습): 돌핀킥은 자세 인식으로 발목·골반·무릎·어깨가 모두 연결되고 몸 뒤집힘 없이 킥 2회(완전 1회)를 찾았고, 스트림라인은 수영복 무늬만으로 골반을 끝까지 따라가 1/v 직선 맞춤 R² 0.99였습니다. 정답 값이 있는 실제 영상 검증은 아직 없습니다.
-- 관절 각도는 합성 스쿼트 영상(힙 54–170°, 무릎 66–170°)에서 1° 이내로 맞았습니다. 매우 빠른 동작(4 m/s 이상)의 최고 속도는 평활 때문에 2~4% 낮게 나옵니다.
+## Getting started
+- Open the [live demo](https://swim-analysis-lab.github.io/swim-analysis-tools/) on a phone or computer, or open `index.html` locally in a browser.
+- When opened from GitHub Pages or a local file, records are stored only in that browser (`localStorage`).
+- Motion records also save the tracking result (point paths, timestamps to 0.00001 s, positions to 0.01 px). Choosing **re-open video to fix points/timing** with the same video restores the saved result without re-tracking; the video itself is never stored.
+- If a point drifts off a joint, turn on **fix positions**, step through frames, drag as many points as needed, then press **apply** once. Only the corrected points are re-tracked around that region (stopping when they rejoin the old path); other points are left untouched.
 
-## 테스트
+## How the numbers are computed
+- **Streamline:** shoulder-flexion deficit is the forward tilt of the upper arm relative to the trunk line (hip → shoulder). Alignment deviation is the RMS distance of each joint from the fingertip–ankle line. Good/caution thresholds are provisional, not validated norms.
+- **Glide:** with quadratic drag (dv/dt = −k·v²), 1/v = 1/v₀ + k·t is linear, so *k* (1/m) is a straight-line fit of 1/v against time from peak speed to just before the first kick. Half-speed distance is ln2/k. *k* and distances scale with the reference length (a 2× error in the reference gives a 2× error in *k*); the percentage speed loss does not.
+- **Trajectory and speed:** a patch around each marked point is found in every frame by zero-mean normalized cross-correlation (ZNCC), using the real frame timestamps from `requestVideoFrameCallback`. Positions are smoothed and differentiated with a 2nd-order Savitzky–Golay filter (about ±0.06 s) to get velocity. Power is shown two ways: load × (g + vertical acceleration) × vertical velocity, and a simple load × g × peak velocity.
+
+## Tracking
+Two tracking modes are available in motion analysis:
+- **Pose (AI) + texture:** MediaPipe Pose (heavy model, video mode) finds the joints in every frame. The offset between each marked point and its joint is kept in the frame of the bone it belongs to (thigh, shank, foot, head), so the offset rotates with the body, and the final position is refined over a few pixels by texture matching. The first frame is detected three times to settle; left/right swaps are resolved by following the continuous side; and when the pose position matches poorly but texture matches very well at the predicted spot (e.g. a joint hidden by a hand), texture wins. On a real CMJ video where texture alone stuck to the background during the countermovement and flight, this mode followed the knee through 64° in the squat, 174–178° in flight and 50° on landing.
+- **Texture only:** brightness-normalized correlation with first, updated and stored templates (up to 6), widened re-search after a loss, partial matching at frame edges, and bone-length constraints between linked points (re-search if a length changes by more than 15%). In synthetic tests (`tests/tracker.test.js`) it kept within 5 px a scene where the previous tracker drifted 55–60 px. Colour channels made results 1–4 px worse in tests, so they are off by default.
+
+## Validation and limitations
+- Hand-placed points carry about ±2–3° angle error. Comparing your own records taken under the same conditions is the most reliable use.
+- Trajectory analysis measures only motion in a plane parallel to the screen. It needs an original video from a fixed, side-on camera; screen recordings and edited clips may be inaccurate.
+- Synthetic validation:
+  - Known-speed video (peak 2.34 m/s) measured 2.30–2.31 m/s (about −1.5% from smoothing).
+  - Pull-up (3 reps, 0.55/0.53/0.50 m): displacement ±1 cm, mean velocity −4 to +2%, chin–bar ±0.3 cm.
+  - CMJ (true 34.5 cm): 35.4 cm at 120 fps, 34.3 cm at 60 fps.
+  - Swim start (flight 0.390 s, entry 2.65 m) at 30–240 fps: flight ±1 frame, entry distance ±1 cm, take-off speed/angle ±0.1 m/s and ±1° via a parabolic fit of the flight path.
+  - Dolphin kick (2.2 Hz, 45 cm amplitude): tempo ±3%, amplitude ±1 cm, forward velocity ±0.01 m/s.
+  - Glide (v₀ 2.3 m/s, k 0.24/m) across 30–240 fps, noise and both directions: k ±0.012, final speed ±0.03 m/s.
+  - Joint angles on a synthetic squat (hip 54–170°, knee 66–170°): within 1°. Peak speed of very fast movements (over 4 m/s) reads 2–4% low because of smoothing.
+- Real video (user-supplied, 240 fps underwater side view): for dolphin kick, pose tracking linked ankle, hip, knee and shoulder with no body flips and found 2 kicks (1 complete); for streamline, the swimsuit texture alone tracked the hips to the end with an R² of 0.99 on the 1/v fit.
+- There is **no validation yet against real videos with ground-truth values**, and testing across many phones is still limited.
+
+## Tests
 ```
 node tests/streamline.test.js
 node tests/motion.test.js
@@ -37,13 +62,16 @@ node tests/fix.test.js
 node tests/glide.test.js
 ```
 
-## 근거 자료 (스트림라인 운동 추천)
-- 지상 스트림라인 척추 정렬과 견인 수동 항력 — 일본수영수중운동학회지 22(1)
-- Chatard et al. (1990), Eur J Appl Physiol 59 — 어깨 유연성과 수동 항력
-- Dawood et al. (2018), S Afr J Physiother 74(1) — 광배근 길이 검사
-- Heneghan et al. (2019), Transl Sports Med 2 — 팔 올릴 때 흉추 신전
+## References (streamline exercise suggestions)
+- Dry-land streamline spinal alignment and passive drag during towing — Japanese Journal of Swimming and Aquatic Science 22(1)
+- Chatard et al. (1990), Eur J Appl Physiol 59 — shoulder flexibility and passive drag
+- Dawood et al. (2018), S Afr J Physiother 74(1) — latissimus dorsi length testing
+- Heneghan et al. (2019), Transl Sports Med 2 — thoracic extension during arm elevation
 
-추천은 사진과 자가 테스트에 근거한 추정이며 의학적 진단이 아닙니다.
+Exercise suggestions are estimates based on photos and self-tests, not a medical diagnosis.
 
-## 라이선스
+## Contributing
+Issues and pull requests are welcome, especially real-world test videos (with consent), validation data with ground-truth values, and new movements or metrics.
+
+## License
 [MIT License](LICENSE)
