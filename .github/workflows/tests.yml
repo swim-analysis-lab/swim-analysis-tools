@@ -1,0 +1,29 @@
+name: tests
+# 코드를 고칠 때마다(PR, main 푸시) 계산 테스트를 자동으로 돌린다. 하나라도 실패하면 빨간 X.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run tests
+        run: |
+          set -e
+          fail=0
+          for f in tests/*.test.js; do
+            echo "::group::$f"
+            out=$(node "$f" 2>&1) || { echo "$out"; echo "::error file=$f::exited with error"; fail=1; echo "::endgroup::"; continue; }
+            echo "$out"
+            if echo "$out" | grep -q '^FAIL'; then echo "::error file=$f::FAIL lines found"; fail=1; fi
+            echo "::endgroup::"
+          done
+          exit $fail
