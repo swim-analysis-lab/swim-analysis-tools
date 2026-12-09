@@ -61,6 +61,7 @@ node tests/tracker.test.js
 node tests/scale.test.js
 node tests/breakout.test.js
 node tests/seglen.test.js
+node tests/mdc.test.js
 node tests/fix.test.js
 node tests/glide.test.js
 ```

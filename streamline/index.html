@@ -280,7 +280,18 @@ function bad(k,v){if(v==null)return null;return (k==='shoulder'||k==='line'||k==
 function rate(k,v){const th=MDEF[k].th;if(v==null||!th)return null;const b=bad(k,v);return b<=th[0]?0:b<=th[1]?1:2}
 function rateAll(m){const r={};METRICS.forEach(d=>r[d.k]=rate(d.k,m[d.k]));return r}
 /* 두 기록 비교: -1 좋아짐, 0 오차 범위, 1 나빠짐 */
-function verdict(k,a,b){if(a==null||b==null)return null;const d=bad(k,b)-bad(k,a);return Math.abs(d)<MDEF[k].noise?0:(d<0?-1:1)}
+/* 변화 문턱: 반복 기록으로 계산한 MDC95(자유도 MDC_DF 이상일 때)가 있으면 그 값, 없으면 지표의 잠정 오차(noise).
+   단 잠정 오차의 절반(MDC_FLOOR) 아래로는 내리지 않음: 같은 사진·같은 점을 반복으로 저장하면 오차가 0에 가깝게 나와 작은 차이도 변화로 판정되기 때문 */
+const MDC_FLOOR=.5;
+const MDC_DF=4;
+function noiseOf(k,mdc){const q=mdc&&mdc[k];return q&&q.df>=MDC_DF?Math.max(q.mdc,MDC_FLOOR*MDEF[k].noise):MDEF[k].noise}
+function verdict(k,a,b,mdc){if(a==null||b==null)return null;const d=bad(k,b)-bad(k,a);return Math.abs(d)<noiseOf(k,mdc)?0:(d<0?-1:1)}
+/* 측정 오차(같은 날 반복 기록): items = [{date, note, mode, m(지표)}]. 메모에 '반복'이 들어간 기록을 같은 날짜·같은 촬영 범위끼리 묶고,
+   묶음 안 편차를 모아 SEM(묶음 안 표준편차, 자유도 = Σ(n−1))과 MDC95 = 1.96 × √2 × SEM 을 지표마다 계산(Weir 2005). 자유도 2 미만이면 계산하지 않음 */
+function repGroups(items){const G={};(items||[]).forEach(r=>{if(!r||!r.note||r.note.indexOf('반복')<0)return;const k=r.date+'|'+modeOf(r.mode);(G[k]=G[k]||[]).push(r)});return Object.keys(G).sort().map(k=>G[k]).filter(g=>g.length>=2)}
+function semOf(groups){let ss=0,df=0,n=0;groups.forEach(g=>{const v=g.filter(x=>x!=null&&isFinite(x));if(v.length<2)return;const m=v.reduce((a,b)=>a+b,0)/v.length;v.forEach(x=>ss+=(x-m)*(x-m));df+=v.length-1;n+=v.length});
+  if(df<2)return null;const sem=Math.sqrt(ss/df);return {sem,mdc:1.96*Math.SQRT2*sem,df,n}}
+function mdcAll(items){const G=repGroups(items),o={};METRICS.forEach(d=>{const r=semOf(G.map(g=>g.map(x=>x.m?x.m[d.k]:null)));if(r)o[d.k]=r});return {groups:G.length,recs:G.reduce((a,g)=>a+g.length,0),by:o}}
 /* 비교용 정규화: 복사뼈 원점, 복사뼈→골반이 위, 앞이 +x, 길이는 복사뼈–무릎–골반–어깨 합 = 1 */
 /* upper=true: 골반 원점, 골반→어깨가 위, 길이는 골반–어깨–팔꿈치–손목 합 = 1 (상체 모드 기록이 하나라도 있으면 이 방식) */
 function normSkeleton(P,W,H,front,upper){
@@ -647,19 +658,28 @@ function skeletonSVG(a,b){const upr=isUp(a)||isUp(b),A=normSkeleton(a.pts,a.W,a.
    '<line x1="14" x2="40" y1="'+(H-8)+'" y2="'+(H-8)+'" stroke="var(--muted)" stroke-width="2.5" stroke-dasharray="5 4"/><text x="46" y="'+(H-4)+'" font-size="11" fill="var(--muted)">이전</text><line x1="92" x2="118" y1="'+(H-8)+'" y2="'+(H-8)+'" stroke="var(--accent)" stroke-width="3"/><text x="124" y="'+(H-4)+'" font-size="11" fill="var(--ink)">이후</text></svg>'}
 function viewHistory(){const list=recs();if(S.trend==='line'&&!list.some(r=>!isUp(r)))S.trend='upLine';if(!S.cmpB||!list.find(r=>r.id===S.cmpB))S.cmpB=list[list.length-1].id;if(!S.cmpA||!list.find(r=>r.id===S.cmpA))S.cmpA=list[Math.max(0,list.length-2)].id;
   const a=list.find(r=>r.id===S.cmpA),b=list.find(r=>r.id===S.cmpB),ma=M(a),mb=M(b);const opt=sel=>list.map(r=>'<option value="'+r.id+'"'+(r.id===sel?' selected':'')+'>'+esc(r.date)+(r.note?' · '+esc(r.note.slice(0,18)):'')+'</option>').join('');
-  let better=0,worse=0;const rows=METRICS.map(x=>{const va=ma[x.k],vb=mb[x.k],v=verdict(x.k,va,vb);if(v===-1)better++;if(v===1)worse++;
+  const MD=mdcAll(isEx()?[]:list.map(r=>({date:r.date,note:r.note,mode:r.mode,m:M(r)}))),mdc=MD.by;
+  let better=0,worse=0;const rows=METRICS.map(x=>{const va=ma[x.k],vb=mb[x.k],v=verdict(x.k,va,vb,mdc);if(v===-1)better++;if(v===1)worse++;
     return '<tr><td><b>'+x.n+'</b></td><td class="v">'+(va==null?'–':sgn(x.k,va)+x.u)+'</td><td class="v">'+(vb==null?'–':sgn(x.k,vb)+x.u)+'</td><td class="s">'+(v==null?'<span class="pill n">비교 불가</span>':v===0?'<span class="pill n">오차 범위</span>':v<0?'<span class="pill g">좋아짐</span>':'<span class="pill b">나빠짐</span>')+'</td></tr>'}).join('');
   return (isEx()?'<div class="banner">아직 저장한 기록이 없어 예시 2건을 보여 드립니다. 첫 기록을 저장하면 예시는 사라집니다.</div>':'')+
   '<div class="card"><div class="row"><h2>추이</h2><div class="field" style="max-width:230px;margin-left:auto"><label for="trendSel">지표</label><select id="trendSel">'+METRICS.map(x=>'<option value="'+x.k+'"'+(x.k===S.trend?' selected':'')+'>'+x.n+'</option>').join('')+'</select></div></div>'+trendSVG(list,S.trend)+'<p class="small muted">'+esc(MDEF[S.trend].d)+'.</p></div>'+
   '<div class="card"><h2>두 기록 비교</h2><div class="row"><div class="field"><label for="cmpA">이전</label><select id="cmpA">'+opt(a.id)+'</select></div><div class="field"><label for="cmpB">이후</label><select id="cmpB">'+opt(b.id)+'</select></div></div>'+
-   (a.id===b.id?'<div class="banner warn">같은 기록입니다. 비교하려면 서로 다른 날짜를 고르세요.</div>':'<div class="banner">'+(better||worse?'좋아진 지표 <b>'+better+'</b>개, 나빠진 지표 <b>'+worse+'</b>개. 나머지는 마킹 오차 범위 안입니다.':'모든 지표의 변화가 마킹 오차 범위 안입니다. 달라졌다고 보기 어렵습니다.')+'</div>')+
+   (a.id===b.id?'<div class="banner warn">같은 기록입니다. 비교하려면 서로 다른 날짜를 고르세요.</div>':'<div class="banner">'+(better||worse?'좋아진 지표 <b>'+better+'</b>개, 나빠진 지표 <b>'+worse+'</b>개. 나머지는 오차 범위 안입니다.':'모든 지표의 변화가 오차 범위 안입니다. 달라졌다고 보기 어렵습니다.')+(Object.keys(mdc).some(k=>mdc[k].df>=MDC_DF)?' 오차 범위는 내 반복 기록에서 계산한 값(MDC95)을 씁니다.':' 오차 범위는 아직 잠정값입니다(아래 측정 오차 참고).')+'</div>')+
    '<div class="pair"><div id="shotA" data-shot="'+a.id+'" data-tag="이전 '+esc(a.date)+'">'+shotHTML(a,S.photos.get(a.id)||a.photo,'이전 '+a.date)+'</div><div id="shotB" data-shot="'+b.id+'" data-tag="이후 '+esc(b.date)+'">'+shotHTML(b,S.photos.get(b.id)||b.photo,'이후 '+b.date)+'</div></div>'+
    (isUp(a)!==isUp(b)?'<div class="banner warn">전신 기록과 상체 기록을 비교하고 있습니다. 전체 일직선 편차·무릎은 비교하지 않고, 팔–몸통 일직선 편차와 상체 지표만 비교합니다.</div>':'')+
    '<h3>관절선 겹쳐 보기</h3><p class="small muted">'+(isUp(a)||isUp(b)?'골반을 맞추고 몸통(골반→어깨)을 수직으로 세운 뒤 몸통+팔 길이를 같게 맞춘 것입니다.':'복사뼈를 맞추고 다리를 수직으로 세운 뒤 몸 길이를 같게 맞춘 것입니다.')+' 촬영 거리와 사진 기울기 차이는 사라지고 자세 차이만 남습니다.</p>'+skeletonSVG(a,b)+
    '<div class="tscroll"><table class="mt"><tr><th>지표</th><th style="text-align:right">이전</th><th style="text-align:right">이후</th><th style="text-align:right">변화</th></tr>'+rows+'</table></div></div>'+
+  (isEx()?'':mdcCard(MD))+
   '<div class="card"><h2>기록 '+list.length+'건</h2><div class="recs">'+list.slice().reverse().map(r=>{const m=M(r);return '<div class="rec"><div data-shot="'+r.id+'" data-tiny="1">'+shotHTML(r,S.photos.get(r.id)||r.photo,'',true)+'</div><div><div class="row"><b class="num">'+esc(r.date)+'</b>'+(m.ok?(isUp(r)?'<span class="small muted">상체</span><span class="num">'+f1(m.upLine)+'%</span>'+pillHTML('upLine',m.upLine):'<span class="num">'+f1(m.line)+'%</span>'+pillHTML('line',m.line)):'')+'</div><div class="small muted">'+esc(r.note||'메모 없음')+'</div>'+
     (r.ex?'':'<div class="row" style="margin-top:6px"><button class="btn sm" type="button" data-edit="'+r.id+'">수정</button><button class="btn sm" type="button" data-plan="'+r.id+'">추천 보기</button>'+(S.delAsk===r.id?'<button class="btn sm danger" type="button" data-del2="'+r.id+'">정말 삭제</button><button class="btn sm" type="button" data-delno="1">취소</button>':'<button class="btn sm" type="button" data-del="'+r.id+'">삭제</button>')+'</div>')+'</div></div>'}).join('')+'</div></div>'+
   (isEx()?'':exportCard())}
+function mdcCard(MD){const ks=METRICS.filter(x=>MD.by[x.k]);
+  let h='<div class="card" id="mdcCard"><h2>측정 오차 (내 반복 기록)</h2>';
+  if(!ks.length)return h+'<p class="small">아직 계산할 반복 기록이 없습니다. 같은 날 자세를 처음부터 다시 잡고 찍은 사진을 <b>3장 이상</b> 저장하고, 메모에 <b>\'반복\'</b>을 넣어 주세요(예: 반복1, 반복2, 반복3). 같은 날짜·같은 촬영 범위끼리 묶어 지표마다 측정 오차(SEM)와 최소 의미 변화(MDC95)를 계산합니다. 자유도 '+MDC_DF+' 이상(예: 5장, 또는 3장씩 이틀)이 되면 두 기록 비교의 \'오차 범위\'를 이 값으로 바꿉니다.</p></div>';
+  h+='<p class="small muted">반복 묶음 '+MD.groups+'개 · 기록 '+MD.recs+'건. SEM = 같은 날 반복 사이 표준편차, MDC95 = 1.96 × √2 × SEM(이보다 작은 변화는 측정 오차와 구분되지 않음).</p><div class="tscroll"><table class="mt"><tr><th>지표</th><th style="text-align:right">SEM</th><th style="text-align:right">MDC95</th><th style="text-align:right">자유도</th><th style="text-align:right">비교에 쓰는 값</th></tr>'+
+    ks.map(x=>{const q=MD.by[x.k],use=q.df>=MDC_DF;return '<tr><td><b>'+x.n+'</b></td><td class="v">'+f1(q.sem)+x.u+'</td><td class="v">'+f1(q.mdc)+x.u+'</td><td class="v">'+q.df+'</td><td class="v">'+(use?f1(noiseOf(x.k,MD.by))+x.u+(q.mdc<MDC_FLOOR*x.noise?' <span class="muted">(하한)</span>':''):'잠정 '+x.noise+x.u)+'</td></tr>'}).join('')+'</table></div>'+
+    (ks.some(x=>MD.by[x.k].df<MDC_DF)?'<p class="small muted">자유도 '+MDC_DF+' 미만인 지표는 아직 잠정값으로 비교합니다. 반복 기록이 늘면 자동으로 바뀝니다.</p>':'')+'<p class="small muted">같은 사진을 여러 번 찍은 반복은 마킹 오차만, 자세를 다시 잡고 새로 찍은 반복은 자세·촬영·마킹 오차를 함께 반영합니다. 기록 변화 판단에는 뒤쪽이 맞습니다. 비교에 쓰는 값은 잠정 오차의 절반 아래로 내리지 않습니다(하한). 반복 사이 차이가 거의 없으면 오차가 실제보다 작게 계산되기 때문입니다.</p></div>';
+  return h}
 function exportCard(){const n=S.recs.length,na=S.recs.filter(r=>r.autoRaw).length;
   return '<div class="card"><h2>분석용 내보내기</h2><p class="small">저장한 기록 '+n+'건을 파일 하나(JSON)로 받습니다. 사진, 최종 점 좌표, 자동 마킹이 처음 찍은 좌표(있는 기록 '+na+'건), 지표 값이 들어 있습니다. 자동 마킹 정확도 확인·보정에 씁니다.</p>'+
    '<div class="row"><label class="small"><input type="checkbox" id="exPhoto" checked> 사진 포함</label><button class="btn" type="button" id="exportBtn">파일로 받기</button></div>'+
