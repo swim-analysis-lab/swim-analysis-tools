@@ -40,6 +40,7 @@ node tests/mdc.test.js
 node tests/scale.test.js
 node tests/fix.test.js
 node tests/glide.test.js
+node tests/summary.test.js
 ```
 
 ## 근거 자료 (스트림라인 운동 추천)
